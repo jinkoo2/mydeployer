@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MyDeployer Frontend</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+    <div class="bg-white p-8 rounded-2xl shadow-lg w-full max-w-lg mx-auto">
+        <h1 class="text-3xl font-bold text-center text-gray-800 mb-6">MyDeployer</h1>
+        
+        <!-- Loading Spinner -->
+        <div id="loading-spinner" class="text-center py-8 hidden">
+            <div class="animate-spin rounded-full h-12 w-12 border-4 border-t-4 border-t-blue-500 border-gray-200 mx-auto"></div>
+            <p class="mt-4 text-gray-600">Loading...</p>
+        </div>
+
+        <!-- Message Box -->
+        <div id="message-box" class="hidden p-4 mb-4 rounded-lg text-sm" role="alert"></div>
+
+        <!-- Login Section -->
+        <div id="login-section" class="space-y-4">
+            <h2 class="text-xl font-semibold text-center text-gray-700">Log In</h2>
+            <input type="text" id="username-input" placeholder="Username" class="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <input type="password" id="password-input" placeholder="Password" class="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <button id="login-button" class="w-full bg-blue-600 text-white font-semibold py-3 px-4 rounded-lg hover:bg-blue-700 transition-colors duration-200 shadow-md">Log In</button>
+        </div>
+
+        <!-- Main Application Section -->
+        <div id="app-section" class="hidden">
+            <h2 class="text-xl font-semibold text-center text-gray-700 mb-4">Available Apps</h2>
+            <div id="app-list" class="space-y-3">
+                <!-- App cards will be dynamically inserted here -->
+            </div>
+            <div class="flex justify-center mt-6">
+                <button id="logout-button" class="text-sm text-red-500 hover:text-red-700 font-medium transition-colors duration-200">Log Out</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const BACKEND_URL = "http://localhost:8000"; // IMPORTANT: Change this if your backend is on a different URL.
+
+        // DOM elements
+        const loginSection = document.getElementById('login-section');
+        const appSection = document.getElementById('app-section');
+        const loginButton = document.getElementById('login-button');
+        const logoutButton = document.getElementById('logout-button');
+        const appList = document.getElementById('app-list');
+        const usernameInput = document.getElementById('username-input');
+        const passwordInput = document.getElementById('password-input');
+        const loadingSpinner = document.getElementById('loading-spinner');
+        const messageBox = document.getElementById('message-box');
+
+        let accessToken = null;
+
+        // --- UI Helper Functions ---
+        function showMessage(message, type = 'success') {
+            messageBox.textContent = message;
+            messageBox.className = 'p-4 mb-4 rounded-lg text-sm text-center'; // Reset classes
+            if (type === 'success') {
+                messageBox.classList.add('bg-green-100', 'text-green-800');
+            } else if (type === 'error') {
+                messageBox.classList.add('bg-red-100', 'text-red-800');
+            } else if (type === 'info') {
+                messageBox.classList.add('bg-blue-100', 'text-blue-800');
+            }
+            messageBox.classList.remove('hidden');
+        }
+
+        function hideMessage() {
+            messageBox.classList.add('hidden');
+        }
+
+        function showLoading(show) {
+            loadingSpinner.classList.toggle('hidden', !show);
+            loginButton.disabled = show;
+            loginButton.classList.toggle('opacity-50', show);
+            loginButton.classList.toggle('cursor-not-allowed', show);
+        }
+
+        // --- Core Application Logic ---
+        async function fetchAppCatalog() {
+            showLoading(true);
+            try {
+                const response = await fetch(`${BACKEND_URL}/deploy/catalog`, {
+                    method: 'GET',
+                    headers: {
+                        'Authorization': `Bearer ${accessToken}`
+                    }
+                });
+
+                if (!response.ok) {
+                    throw new Error('Failed to fetch app catalog.');
+                }
+
+                const data = await response.json();
+                renderAppList(data.available_apps);
+                showMessage('Successfully fetched available apps.', 'success');
+            } catch (error) {
+                console.error('Error fetching catalog:', error);
+                showMessage('Error fetching app catalog. Please log out and try again.', 'error');
+                appList.innerHTML = '<p class="text-center text-gray-500">Could not load apps.</p>';
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        function renderAppList(apps) {
+            appList.innerHTML = ''; // Clear existing list
+            apps.forEach(appName => {
+                const appCard = document.createElement('div');
+                appCard.className = 'flex items-center justify-between p-4 bg-gray-50 rounded-lg shadow-sm';
+                appCard.innerHTML = `
+                    <span class="text-gray-800 font-medium capitalize">${appName}</span>
+                    <button class="deploy-button bg-green-500 text-white font-semibold py-2 px-4 rounded-lg hover:bg-green-600 transition-colors duration-200" data-app-name="${appName}">
+                        Deploy
+                    </button>
+                `;
+                appList.appendChild(appCard);
+            });
+        }
+
+        async function deployApp(appName) {
+            showLoading(true);
+            showMessage(`Deploying ${appName}...`, 'info');
+            try {
+                const response = await fetch(`${BACKEND_URL}/deploy/${appName}`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${accessToken}`
+                    }
+                });
+
+                const data = await response.json();
+                if (!response.ok) {
+                    throw new Error(data.detail || 'Failed to deploy app.');
+                }
+
+                showMessage(`Successfully deployed ${appName}! Container ID: ${data.container_id}`, 'success');
+            } catch (error) {
+                console.error('Error deploying app:', error);
+                showMessage(`Error deploying ${appName}: ${error.message}`, 'error');
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        // --- Event Listeners and Initial State ---
+        loginButton.addEventListener('click', async () => {
+            hideMessage();
+            showLoading(true);
+
+            const username = usernameInput.value;
+            const password = passwordInput.value;
+
+            const formData = new URLSearchParams();
+            formData.append('username', username);
+            formData.append('password', password);
+
+            try {
+                const response = await fetch(`${BACKEND_URL}/auth/token`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded'
+                    },
+                    body: formData.toString()
+                });
+
+                const data = await response.json();
+                if (response.ok) {
+                    accessToken = data.access_token;
+                    loginSection.classList.add('hidden');
+                    appSection.classList.remove('hidden');
+                    showMessage('Login successful!', 'success');
+                    fetchAppCatalog();
+                } else {
+                    throw new Error(data.detail || 'Login failed.');
+                }
+            } catch (error) {
+                console.error('Login error:', error);
+                showMessage(error.message, 'error');
+            } finally {
+                showLoading(false);
+            }
+        });
+
+        logoutButton.addEventListener('click', () => {
+            accessToken = null;
+            loginSection.classList.remove('hidden');
+            appSection.classList.add('hidden');
+            usernameInput.value = '';
+            passwordInput.value = '';
+            hideMessage();
+            showMessage('Logged out successfully.', 'info');
+        });
+
+        // Event delegation for the "Deploy" buttons
+        appList.addEventListener('click', (event) => {
+            if (event.target.classList.contains('deploy-button')) {
+                const appName = event.target.dataset.appName;
+                deployApp(appName);
+            }
+        });
+
+    </script>
+</body>
+</html>

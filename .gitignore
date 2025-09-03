@@ -1,0 +1,62 @@
+Byte-compiled / optimized / DLL files
+Python's byte-compiled files are in a folder named pycache
+pycache/
+*.py[cod]
+*$py.class
+
+C extensions
+*.so
+
+Distribution / packaging
+.Python
+build/
+develop-eggs/
+dist/
+eggs/
+*.egg-info/
+.installed.egg-info/
+sdist/
+
+PyInstaller
+Usually this is in your own project folder
+but if you copy your binary out of this folder, you'll want to remove this first
+build/
+dist/
+
+Unit test / coverage reports
+.coverage
+.tox/
+.pytest_cache/
+htmlcov/
+
+This should also be pycache
+test/pycache/
+
+Virtual environment
+.venv
+venv/
+env/
+.env
+
+Editor and IDE-specific files
+.idea/
+.vscode/
+*.swp
+*.bak
+*.swo
+.project
+.classpath
+.settings/
+.ds_store
+
+Operating System Files
+.DS_Store
+Thumbs.db
+
+My custom rules
+Exclude all files and folders that start with an underscore
+The */ pattern is a glob that matches any directory.
+_*/
+
+The . pattern matches files with an extension.
+_.

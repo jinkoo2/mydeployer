@@ -1,0 +1,19 @@
+version: '3.8'
+
+services:
+  api:
+    build: .
+    container_name: mydeployer_api
+    ports:
+      - "8000:8000"
+    volumes:
+      # Mount the local project directory into the container.
+      # This enables live code reloading during development.
+      - ./mydeployer:/app
+      # Mount the Docker socket to allow the container to manage other containers.
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      # Use environment variables for sensitive data like the secret key.
+      # For production, this should be loaded from a .env file.
+      - SECRET_KEY="super-secret-key"
+    restart: unless-stopped
